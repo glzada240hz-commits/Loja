@@ -17,7 +17,10 @@ Este é o **modo loja** (uso real), diferente do ambiente de testes (`iniciar-te
 
 ## Versão disponível
 
-- **`0.2.0+b1a97fac`** — https://github.com/glzada240hz-commits/Loja/releases/tag/loja-0.2.0-b1a97fac
+- **`0.2.0+1bb964cc`** — https://github.com/glzada240hz-commits/Loja/releases/tag/loja-0.2.0-1bb964cc
+  (`BarDoGuto-Instalador-0.2.0-1bb964cc.exe`). **Taxa de serviço (10% do garçom)** opcional nas mesas:
+  ligar em Ajustes; o caixa tira a pedido do cliente; relatório por atendente.
+- `0.2.0+b1a97fac` (anterior) — https://github.com/glzada240hz-commits/Loja/releases/tag/loja-0.2.0-b1a97fac
   (`BarDoGuto-Instalador-0.2.0-b1a97fac.exe`). **Entrega**: numeração própria (Entrega 1, 2, 3… separada da
   loja), ler o print da conversa, colar endereço e buscar bairro, endereço e cobrança na comanda, 2ª via da
   comanda, telefone opcional e molho verde. **Conta por itens**: dividir o valor de um item entre pessoas.
