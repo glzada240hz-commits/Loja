@@ -34,6 +34,10 @@ function eventLabel(e: OrderEvent): string {
       return `Desconto ${d.type === 'percent' ? d.value / 100 + '%' : formatBRL(d.value)} = ${formatBRL(d.cents)} — ${d.reason}`;
     case 'discount.removed':
       return 'Desconto removido';
+    case 'service.removed':
+      return 'Taxa de serviço retirada (cliente não quis)';
+    case 'service.added':
+      return `Taxa de serviço cobrada (${d.bp / 100}% = ${formatBRL(d.serviceCents)})`;
     case 'accepted':
       return 'Pedido aceito pela loja';
     case 'payment':
@@ -375,6 +379,23 @@ export function OrderDetail({ order: o, onClose }: { order: Order; onClose: () =
               <>
                 <span>Taxa de entrega</span>
                 <Money cents={o.deliveryFeeCents} />
+              </>
+            )}
+            {o.type === 'table' && ((o.serviceBp ?? 0) > 0 || (settings.data?.serviceFeeBp ?? 0) > 0) && (
+              <>
+                <span className="hstack" style={{ gap: 6 }}>
+                  {(o.serviceBp ?? 0) > 0 ? `Serviço (${(o.serviceBp ?? 0) / 100}%) · opcional` : <span className="muted">Serviço retirado a pedido do cliente</span>}
+                  {editable && can('payments.create') && (
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => void act(() => post(`/api/orders/${o.id}/service`, { on: !(o.serviceBp ?? 0) }), (o.serviceBp ?? 0) > 0 ? 'Taxa de serviço retirada' : 'Taxa de serviço cobrada')}
+                    >
+                      {(o.serviceBp ?? 0) > 0 ? 'Tirar' : `Cobrar ${(settings.data?.serviceFeeBp ?? 0) / 100}%`}
+                    </button>
+                  )}
+                </span>
+                <Money cents={o.serviceCents ?? 0} />
               </>
             )}
             <span className="grand">Total</span>

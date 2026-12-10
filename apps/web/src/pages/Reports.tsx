@@ -64,7 +64,8 @@ export default function Reports() {
               <Stat label="Descontos" value={r.summary.discountsCents} />
               <Stat label="Vendas líquidas" value={r.summary.netCents} sub="itens − descontos, sem entrega" />
               <Stat label="Taxas de entrega" value={r.summary.deliveryFeesCents} sub="cobradas do cliente" />
-              <Stat label="Ticket médio" value={r.summary.averageTicketCents} sub="(líquidas + entrega) / pedidos" />
+              {(r.summary.serviceCents ?? 0) > 0 && <Stat label="Taxa de serviço" value={r.summary.serviceCents} sub="dos garçons (repassar)" />}
+              <Stat label="Ticket médio" value={r.summary.averageTicketCents} sub="(líquidas + entrega + serviço) / pedidos" />
               <Stat label="Recebimentos" value={r.summary.receivedNetCents} sub="dinheiro, Pix e cartões, menos estornos" />
               <Stat label="Contas pendentes" value={r.summary.receivableOpenCents} />
               <Stat label="Cancelamentos" value={r.summary.cancelledValueCents} sub={`${r.summary.cancelledCount} pedido(s)`} />
@@ -196,6 +197,22 @@ export default function Reports() {
                   ]}
                 />
               </section>
+              {r.service?.length > 0 && (
+                <section className="card">
+                  <h2>Taxa de serviço por atendente</h2>
+                  <SimpleTable
+                    rows={r.service}
+                    empty="Sem taxa de serviço"
+                    cols={[
+                      { label: 'Atendente (abriu a mesa)', render: (c: any) => c.waiter },
+                      { label: 'Mesas', right: true, render: (c: any) => c.tables },
+                      { label: 'Serviço', right: true, render: (c: any) => <Money cents={c.service} /> },
+                      { label: 'Recusou', right: true, render: (c: any) => c.removed },
+                    ]}
+                  />
+                  <small className="muted">“Recusou”: mesas em que o cliente pediu para tirar a taxa.</small>
+                </section>
+              )}
               <section className="card">
                 <h2>Entregadores</h2>
                 <SimpleTable

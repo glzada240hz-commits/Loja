@@ -164,6 +164,14 @@ export async function orderRoutes(app: FastifyInstance) {
     return svc.splitSuggestion(ctx.db, id, ways);
   });
 
+  // taxa de serviço da mesa: tirar (cliente recusou) ou recolocar
+  app.post('/api/orders/:id/service', async (req) => {
+    const ctx = app.ctx(req);
+    const { id } = idParam.parse(req.params);
+    const body = z.object({ on: z.boolean() }).parse(req.body);
+    await svc.setServiceFee(ctx, id, body.on);
+    return svc.getOrder(ctx.db, id);
+  });
   app.post('/api/orders/:id/cancel', async (req) => {
     const ctx = app.ctx(req);
     const { id } = idParam.parse(req.params);

@@ -55,7 +55,8 @@ export function PaymentDialog({ order, onClose, onPaid }: { order: Order; onClos
   const splitPeople = new Set(order.payments.filter((p) => p.status === 'confirmed' && p.items?.length).map((p) => p.payerLabel ?? '')).size;
   const nextPerson = `Cliente ${String.fromCharCode(65 + Math.min(splitPeople, 25))}`;
   // desconto do pedido dividido na mesma proporção dos itens
-  const factor = order.subtotalCents > 0 ? (order.subtotalCents - order.discountCents) / order.subtotalCents : 1;
+  // desconto e taxa de serviço divididos na mesma proporção dos itens
+  const factor = order.subtotalCents > 0 ? (order.subtotalCents - order.discountCents + (order.serviceCents ?? 0)) / order.subtotalCents : 1;
   const rawSum = Math.round(activeItems.reduce((a, i) => a + qtyOf(i.id) * (i.totalCents / i.quantity), 0) * factor);
   // se com esta pessoa todos os itens ficam pagos, ela paga o saldo exato (sem sobrar centavo das divisões)
   const clearsAll = activeItems.every((i) => i.quantity - (paidBy.get(i.id)?.qty ?? 0) - qtyOf(i.id) < 1e-6);
@@ -264,7 +265,7 @@ export function PaymentDialog({ order, onClose, onPaid }: { order: Order; onClos
                   </div>
                 );
               })}
-              <small className="muted">Total desta pessoa: <b>{formatBRL(pickSum)}</b>{order.discountCents > 0 ? ' (com o desconto do pedido dividido)' : ''}</small>
+              <small className="muted">Total desta pessoa: <b>{formatBRL(pickSum)}</b>{order.discountCents > 0 || (order.serviceCents ?? 0) > 0 ? ` (com ${[order.discountCents > 0 && 'o desconto', (order.serviceCents ?? 0) > 0 && 'o serviço'].filter(Boolean).join(' e ')} dividido${order.discountCents > 0 && (order.serviceCents ?? 0) > 0 ? 's' : ''})` : ''}</small>
             </div>
           )}
           {parts.length > 0 && (

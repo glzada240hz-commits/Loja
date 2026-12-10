@@ -471,6 +471,9 @@ export const orders = pgTable(
     number: integer('number').notNull(),
     /** nº da entrega no dia (escrito na sacola); só em delivery aceito */
     deliveryNumber: integer('delivery_number'),
+    /** taxa de serviço da mesa (pontos-base, 1000 = 10%); 0 = sem taxa ou retirada a pedido do cliente */
+    serviceBp: integer('service_bp').notNull().default(0),
+    serviceCents: integer('service_cents').notNull().default(0),
     /** entrega: true = com molho verde, false = sem; null = não informado */
     greenSauce: boolean('green_sauce'),
     type: orderTypeEnum('type').notNull(),

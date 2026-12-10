@@ -665,3 +665,46 @@ describe('conta da mesa dividida por itens', () => {
     expect((await pay3('D', 1)).status).toBe(409); // já foi todo pago
   });
 });
+
+describe('taxa de serviço da mesa (10% do garçom)', () => {
+  it('entra só na mesa, o caixa tira/recoloca, divide com os itens e aparece no relatório por atendente', async () => {
+    expect((await gerente.put('/api/settings', { serviceFeeBp: 1000 })).status).toBe(200);
+    const ana = await as(h, 'atendente1');
+    const mesa = await ana.post('/api/orders', { type: 'table', tableLabel: '5', send: true, items: [{ variantId: m.variant('X-Burguer'), quantity: 2 }] }, { 'idempotency-key': idemKey() });
+    expect(mesa.status).toBe(200);
+    const sub = mesa.body.subtotalCents;
+    expect([mesa.body.serviceBp, mesa.body.serviceCents, mesa.body.totalCents]).toEqual([1000, Math.round(sub / 10), sub + Math.round(sub / 10)]);
+    // balcão e entrega não têm taxa
+    const bal = await caixa.post('/api/orders', { type: 'counter', send: true, items: [{ variantId: m.variant('X-Burguer'), quantity: 1 }] }, { 'idempotency-key': idemKey() });
+    expect(bal.body.serviceCents).toBe(0);
+    // acréscimo na mesa recalcula o serviço
+    const mais = await ana.post(`/api/orders/${mesa.body.id}/items`, { items: [{ variantId: m.variant('Refrigerante lata'), quantity: 1 }] }, { 'idempotency-key': idemKey() });
+    expect(mais.status).toBe(200);
+    const o1 = (await caixa.get(`/api/orders/${mesa.body.id}`)).body;
+    expect(o1.serviceCents).toBe(Math.round(o1.subtotalCents / 10));
+    // atendente não tira; caixa tira (cliente não quis) e recoloca
+    expect((await ana.post(`/api/orders/${mesa.body.id}/service`, { on: false })).status).toBe(403);
+    const sem = await caixa.post(`/api/orders/${mesa.body.id}/service`, { on: false });
+    expect([sem.body.serviceBp, sem.body.serviceCents, sem.body.totalCents]).toEqual([0, 0, o1.subtotalCents]);
+    expect(sem.body.events.some((e: any) => e.type === 'service.removed')).toBe(true);
+    const com = await caixa.post(`/api/orders/${mesa.body.id}/service`, { on: true });
+    expect(com.body.totalCents).toBe(o1.totalCents);
+    expect((await caixa.post(`/api/orders/${bal.body.id}/service`, { on: true })).status).toBe(422); // balcão não tem
+    // paga tudo e fecha
+    const pay = await caixa.post(`/api/orders/${mesa.body.id}/payments`, { method: 'pix_manual', amountCents: com.body.totalCents }, { 'idempotency-key': idemKey() });
+    expect(pay.body.order.balanceCents).toBe(0);
+    // outra mesa em que o cliente recusou
+    const m2 = await ana.post('/api/orders', { type: 'table', tableLabel: '6', send: true, items: [{ variantId: m.variant('X-Burguer'), quantity: 1 }] }, { 'idempotency-key': idemKey() });
+    await caixa.post(`/api/orders/${m2.body.id}/service`, { on: false });
+    // relatório: total e por atendente
+    const day = (await gerente.get('/api/day')).body;
+    const ref = day.day?.referenceDate ?? day.referenceDate;
+    const rep = (await gerente.get(`/api/reports/sales?from=${ref}&to=${ref}`)).body;
+    expect(rep.summary.serviceCents).toBe(o1.serviceCents);
+    expect(rep.service).toEqual([{ waiter: 'Atendente Ana (demo)', tables: 1, service: o1.serviceCents, removed: 1 }]);
+    // desligado em Ajustes: mesa nova sem taxa
+    await gerente.put('/api/settings', { serviceFeeBp: 0 });
+    const m3 = await ana.post('/api/orders', { type: 'table', tableLabel: '7', send: true, items: [{ variantId: m.variant('X-Burguer'), quantity: 1 }] }, { 'idempotency-key': idemKey() });
+    expect(m3.body.serviceCents).toBe(0);
+  });
+});

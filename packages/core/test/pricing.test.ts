@@ -12,7 +12,7 @@ describe('cálculo do pedido', () => {
   });
   it('desconto só nos itens; entrega separada; cancelados fora', () => {
     const t = computeOrderTotals({ items, discount: { type: 'percent', value: 1000 }, deliveryFeeCents: 500 });
-    expect(t).toEqual({ subtotalCents: 8670, discountCents: 867, deliveryFeeCents: 500, totalCents: 8303 });
+    expect(t).toEqual({ subtotalCents: 8670, discountCents: 867, deliveryFeeCents: 500, serviceCents: 0, totalCents: 8303 });
   });
   it('desconto em valor limitado ao subtotal', () => {
     const t = computeOrderTotals({ items, discount: { type: 'amount', value: 100000 }, deliveryFeeCents: 700 });
@@ -53,5 +53,17 @@ describe('regras de adicionais', () => {
     expect(validateOptionSelections(groups, [{ optionId: 'a', quantity: 1 }, { optionId: 'zz', quantity: 1 }])[0]).toMatch(/não pertence/);
     expect(validateOptionSelections(groups, [{ optionId: 'a', quantity: 1 }, { optionId: 'a', quantity: 1 }])[0]).toMatch(/repetido/);
     expect(validateOptionSelections(groups, [{ optionId: 'a', quantity: 1 }, { optionId: 'd', quantity: 3 }])[0]).toMatch(/no máximo 2/);
+  });
+});
+
+describe('taxa de serviço (garçom)', () => {
+  it('10% sobre itens menos desconto, sem taxa de entrega; 0 = sem taxa', () => {
+    const items = [{ unitPriceCents: 2190, quantity: 2, options: [] }, { unitPriceCents: 1100, quantity: 1, options: [] }];
+    const t = computeOrderTotals({ items, discount: null, deliveryFeeCents: 0, serviceBp: 1000 });
+    expect([t.subtotalCents, t.serviceCents, t.totalCents]).toEqual([5480, 548, 6028]);
+    const d = computeOrderTotals({ items, discount: { type: 'amount', value: 480 }, deliveryFeeCents: 0, serviceBp: 1000 });
+    expect([d.serviceCents, d.totalCents]).toEqual([500, 5500]);
+    expect(computeOrderTotals({ items, discount: null, deliveryFeeCents: 0 }).serviceCents).toBe(0);
+    expect(() => computeOrderTotals({ items, discount: null, deliveryFeeCents: 0, serviceBp: 5000 })).toThrow();
   });
 });

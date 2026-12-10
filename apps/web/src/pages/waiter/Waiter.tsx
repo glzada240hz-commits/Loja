@@ -384,7 +384,7 @@ function OrderScreen() {
 
   const requestBill = async () => {
     if (!o) return;
-    const ok = await ui.confirm({ title: `Pedir a conta da ${o.place}?`, message: `Total atual ${formatBRL(o.totalCents)}. O caixa será avisado.`, confirmLabel: 'Pedir a conta' });
+    const ok = await ui.confirm({ title: `Pedir a conta da ${o.place}?`, message: `Total atual ${formatBRL(o.totalCents)}${(o.serviceCents ?? 0) > 0 ? ` (com ${formatBRL(o.serviceCents ?? 0)} de serviço, opcional)` : ''}. O caixa será avisado.`, confirmLabel: 'Pedir a conta' });
     if (!ok) return;
     await action.go(async () => qc.setQueryData(['order', o.id], await post(`/api/orders/${o.id}/request-bill`, {})), { success: 'Conta solicitada ao caixa' });
   };
@@ -440,6 +440,7 @@ function OrderScreen() {
                 {o ? (
                   <>
                     Mesa: <b>{formatBRL(o.totalCents)}</b>
+                    {(o.serviceCents ?? 0) > 0 && <small className="muted"> · com serviço {formatBRL(o.serviceCents ?? 0)}</small>}
                   </>
                 ) : (
                   'Mesa ainda sem pedido'

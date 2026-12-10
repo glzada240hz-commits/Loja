@@ -17,6 +17,8 @@ export const storeSettingsSchema = z.object({
   /** limite de desconto do perfil Caixa, em pontos-base (1000 = 10%) */
   cashierMaxDiscountBp: z.number().int().min(0).max(10000).default(1000),
   kitchenLateMinutes: z.number().int().min(1).max(240).default(20),
+  /** taxa de serviço (10% do garçom) nas mesas e comandas, em pontos-base; 0 = não cobra */
+  serviceFeeBp: z.number().int().min(0).max(3000).default(0),
   duplicateWindowMinutes: z.number().int().min(1).max(240).default(15),
   tables: z.array(z.string().min(1).max(20)).max(200).default(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']),
   onlinePaymentMethods: z

@@ -21,6 +21,8 @@ export interface OrderTotals {
   subtotalCents: Cents;
   discountCents: Cents;
   deliveryFeeCents: Cents;
+  /** taxa de serviço (garçom), opcional para o cliente */
+  serviceCents: Cents;
   totalCents: Cents;
 }
 
@@ -70,6 +72,8 @@ export function computeOrderTotals(input: {
   items: PricedItem[];
   discount: DiscountInput;
   deliveryFeeCents: Cents;
+  /** taxa de serviço em pontos-base (1000 = 10%) sobre itens menos desconto; 0 = sem taxa */
+  serviceBp?: number;
 }): OrderTotals {
   assertCents(input.deliveryFeeCents, 'taxa de entrega');
   if (input.deliveryFeeCents < 0) throw new RangeError('taxa de entrega negativa');
@@ -80,11 +84,15 @@ export function computeOrderTotals(input: {
   }
   assertCents(subtotal, 'subtotal');
   const discountCents = discountAmount(subtotal, input.discount);
+  const bp = input.serviceBp ?? 0;
+  if (!Number.isInteger(bp) || bp < 0 || bp > 3000) throw new RangeError('taxa de serviço inválida');
+  const serviceCents = Math.round(((subtotal - discountCents) * bp) / 10000);
   return {
     subtotalCents: subtotal,
     discountCents,
     deliveryFeeCents: input.deliveryFeeCents,
-    totalCents: subtotal - discountCents + input.deliveryFeeCents,
+    serviceCents,
+    totalCents: subtotal - discountCents + input.deliveryFeeCents + serviceCents,
   };
 }
 

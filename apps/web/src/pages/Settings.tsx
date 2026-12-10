@@ -113,6 +113,12 @@ function Store() {
       </Field>
       <Field label="Chave Pix exibida ao cliente (opcional)" hint="O pagamento só é confirmado após a conferência no extrato."><input value={f.pixKeyDisplay} onChange={(e) => set({ pixKeyDisplay: e.target.value })} /></Field>
       <h3>Operação</h3>
+      <Field
+        label="Taxa de serviço nas mesas e comandas (%)"
+        hint="Os 10% do garçom. Entra sozinha na conta da mesa (não em balcão nem entrega) e sai na nota como opcional; o caixa tira se o cliente não quiser. 0 = não cobra."
+      >
+        <input type="number" min={0} max={30} step={0.5} style={{ maxWidth: 120 }} value={(f.serviceFeeBp ?? 0) / 100} onChange={(e) => set({ serviceFeeBp: Math.max(0, Math.min(3000, Math.round(Number(e.target.value) * 100))) })} />
+      </Field>
       <div className="row">
         <Field label="Desconto máximo do caixa (%)" hint="Acima disso exige gerente"><input type="number" value={f.cashierMaxDiscountBp / 100} onChange={(e) => set({ cashierMaxDiscountBp: Math.round(Number(e.target.value) * 100) })} /></Field>
         <Field label="Atraso na cozinha (min)"><input type="number" value={f.kitchenLateMinutes} onChange={(e) => set({ kitchenLateMinutes: Number(e.target.value) })} /></Field>

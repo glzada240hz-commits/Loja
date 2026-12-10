@@ -38,6 +38,7 @@ export async function salesReport(db: DbOrTx, range: Range) {
     gross: number;
     discounts: number;
     fees: number;
+    service: number;
     cancelled_count: number;
     cancelled_value: number;
     receivable_open: number;
@@ -48,6 +49,7 @@ export async function salesReport(db: DbOrTx, range: Range) {
       coalesce(sum(o.subtotal_cents) filter (where o.status not in ('cancelled','pending')), 0)::int as gross,
       coalesce(sum(o.discount_cents) filter (where o.status not in ('cancelled','pending')), 0)::int as discounts,
       coalesce(sum(o.delivery_fee_cents) filter (where o.status not in ('cancelled','pending')), 0)::int as fees,
+      coalesce(sum(o.service_cents) filter (where o.status not in ('cancelled','pending')), 0)::int as service,
       count(*) filter (where o.status = 'cancelled')::int as cancelled_count,
       coalesce(sum(o.total_cents) filter (where o.status = 'cancelled'), 0)::int as cancelled_value,
       coalesce(sum(o.total_cents - o.paid_cents) filter (where o.status = 'closed' and o.receivable), 0)::int as receivable_open
@@ -133,6 +135,19 @@ export async function salesReport(db: DbOrTx, range: Range) {
       (select round(avg(extract(epoch from (o.delivered_at - o.created_at)) / 60))::int from orders o join business_days bd on bd.id = o.business_day_id where ${f} and o.type = 'delivery' and o.delivered_at is not null) as avg_total_delivery`,
   );
 
+  // taxa de serviço por atendente (quem abriu a mesa), para o repasse aos garçons
+  const service = await rows<{ waiter: string; tables: number; service: number; removed: number }>(
+    db,
+    sql`select coalesce(u.name, 'Sem atendente') as waiter,
+      count(*) filter (where o.service_cents > 0)::int as tables,
+      coalesce(sum(o.service_cents), 0)::int as service,
+      count(*) filter (where o.service_bp = 0)::int as removed
+    from orders o left join users u on u.id = o.created_by join business_days bd on bd.id = o.business_day_id
+    where ${f} and o.type = 'table' and o.status not in ('cancelled','pending')
+      and (o.service_cents > 0 or exists (select 1 from order_events e where e.order_id = o.id and e.type = 'service.removed'))
+    group by 1 order by 3 desc`,
+  );
+
   const [exp] = await rows<{ total: number }>(
     db,
     sql`select coalesce(sum(amount_cents), 0)::int as total from expenses where deleted_at is null and date between ${range.from} and ${range.to}`,
@@ -151,8 +166,9 @@ export async function salesReport(db: DbOrTx, range: Range) {
       discountsCents: s.discounts,
       netCents: net,
       deliveryFeesCents: s.fees,
-      billedCents: net + s.fees,
-      averageTicketCents: s.orders ? Math.round((net + s.fees) / s.orders) : 0,
+      serviceCents: s.service,
+      billedCents: net + s.fees + s.service,
+      averageTicketCents: s.orders ? Math.round((net + s.fees + s.service) / s.orders) : 0,
       cancelledCount: s.cancelled_count,
       cancelledValueCents: s.cancelled_value,
       receivableOpenCents: s.receivable_open,
@@ -177,6 +193,7 @@ export async function salesReport(db: DbOrTx, range: Range) {
     byDay,
     byNeighborhood,
     couriers,
+    service,
     times: { avgPrepMinutes: times?.avg_prep ?? null, avgDeliveryMinutes: times?.avg_delivery ?? null, avgOrderToDoorMinutes: times?.avg_total_delivery ?? null },
     lowStock: (await listStock(db)).filter((x) => x.low),
   };

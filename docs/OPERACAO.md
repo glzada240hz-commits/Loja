@@ -61,6 +61,15 @@ Atualização de versão: `git pull && npm ci && npm run build && sudo systemctl
 Se a conexão cair, aparece uma faixa vermelha “Sem conexão”: nada é salvo até voltar. O sistema **não
 tem modo offline de pedidos** — anote em papel e lance depois.
 
+### Taxa de serviço (10% do garçom)
+
+Ajustes → Operação → **Taxa de serviço nas mesas e comandas (%)** (0 = não cobra). Com a taxa ligada, toda
+mesa/comanda nova já vem com o serviço; balcão e entrega não. Na conta e na nota aparece “Serviço (10%)
+opcional”. Se o cliente não quiser pagar, o caixa abre o pedido e toca em **Tirar** ao lado do serviço
+(**Cobrar 10%** recoloca); fica registrado no histórico. Na conta dividida por pessoa, o serviço é dividido
+junto com os itens. Em Relatórios: total de serviço do período e por atendente (quem abriu a mesa), para o
+repasse. Captura em [`evidencias/servico/`](evidencias/servico/).
+
 ### Conta da mesa dividida (por pessoa e por item)
 
 Receber → **Dividir conta** → “Por itens (cada um paga o seu)”: marque os itens de cada pessoa (Cliente A, B…).

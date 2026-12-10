@@ -237,6 +237,36 @@ test('caixa divide o valor de uma porção meio a meio entre duas pessoas', asyn
   await expect(page.getByRole('dialog', { name: /pago$/ })).toBeVisible();
 });
 
+test('taxa de serviço da mesa: entra sozinha, o caixa tira a pedido do cliente e recoloca', async ({ page, browser }) => {
+  const H = { 'x-requested-with': 'guto' };
+  const adm = await browser.newPage();
+  await login(adm, 'gerente');
+  expect((await adm.request.put('/api/settings', { headers: H, data: { serviceFeeBp: 1000 } })).ok()).toBeTruthy();
+  try {
+    await login(page, 'caixa');
+    const menu = await (await page.request.get('/api/menu')).json();
+    const v = menu.flatMap((c: any) => c.products).find((p: any) => p.name === 'X-Burguer').variants[0];
+    const res = await page.request.post('/api/orders', { headers: { ...H, 'idempotency-key': `e2e-svc-${Date.now()}` }, data: { type: 'table', tabKind: 'tab', tableLabel: 'SVC1', send: true, items: [{ variantId: v.id, quantity: 2 }] } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const o = await res.json();
+    const brl = (c: number) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
+    const sub = v.priceCents * 2;
+    const svc = Math.round(sub / 10);
+    await page.goto(`/pedidos/${o.id}`);
+    const totals = page.locator('.totals');
+    await expect(totals).toContainText('Serviço (10%) · opcional');
+    await expect(totals).toContainText(brl(sub + svc));
+    await totals.getByRole('button', { name: 'Tirar' }).click();
+    await expect(totals).toContainText('Serviço retirado a pedido do cliente');
+    await expect(totals).toContainText(brl(sub));
+    await totals.getByRole('button', { name: 'Cobrar 10%' }).click();
+    await expect(totals).toContainText(brl(sub + svc));
+  } finally {
+    await adm.request.put('/api/settings', { headers: H, data: { serviceFeeBp: 0 } });
+    await adm.close();
+  }
+});
+
 test('cozinha no celular: botão Sair aparece na tela e troca de conta', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();

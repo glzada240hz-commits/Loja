@@ -149,6 +149,7 @@ function Nota({ o, items, st }: { o: Order; items: Order['items']; st: any }) {
       <div className="l"><span>Itens ({items.reduce((a, i) => a + i.quantity, 0)})</span><span>{formatBRL(o.subtotalCents)}</span></div>
       {o.discountCents > 0 && <div className="l"><span>Desconto</span><span>-{formatBRL(o.discountCents)}</span></div>}
       {o.type === 'delivery' && <div className="l"><span>Taxa de entrega</span><span>{formatBRL(o.deliveryFeeCents)}</span></div>}
+      {(o.serviceCents ?? 0) > 0 && <div className="l"><span>Serviço ({(o.serviceBp ?? 0) / 100}%) opcional</span><span>{formatBRL(o.serviceCents ?? 0)}</span></div>}
       <div className="l total"><b>TOTAL</b><b>{formatBRL(o.totalCents)}</b></div>
       {pays.length > 0 && <hr />}
       {pays.map((x) => (

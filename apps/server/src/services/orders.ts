@@ -120,6 +120,7 @@ async function recalc(tx: Tx, orderId: string) {
     })),
     discount: discountInput(o!),
     deliveryFeeCents: o!.deliveryFeeCents,
+    serviceBp: o!.serviceBp,
   });
   // conferência: soma armazenada por item deve bater com o recálculo
   for (const i of items) {
@@ -136,6 +137,7 @@ async function recalc(tx: Tx, orderId: string) {
     .set({
       subtotalCents: totals.subtotalCents,
       discountCents: totals.discountCents,
+      serviceCents: totals.serviceCents,
       totalCents: totals.totalCents,
       updatedAt: now(),
     })
@@ -395,10 +397,13 @@ export async function createOrder(
       const cust = await upsertCustomer(tx, input.customer, address, nb?.name ?? null);
 
       const deliveryFeeCents = input.type === 'delivery' ? (feeOverride ? input.deliveryFeeCents! : nb!.feeCents) : 0;
+      // taxa de serviço (garçom): só em mesa/comanda, conforme Ajustes
+      const serviceBp = input.type === 'table' ? settings.serviceFeeBp : 0;
       const totals = computeOrderTotals({
         items: items.map((i) => ({ unitPriceCents: i.unitPriceCents, quantity: i.quantity, options: i.options })),
         discount: discount ? { type: discount.type, value: discount.value } : null,
         deliveryFeeCents,
+        serviceBp,
       });
 
       if (input.paymentPlan?.length) {
@@ -452,6 +457,7 @@ export async function createOrder(
           number,
           deliveryNumber: input.type === 'delivery' ? number : null,
           greenSauce: input.type === 'delivery' ? (input.greenSauce ?? null) : null,
+          serviceBp,
           type: input.type,
           source,
           status,
@@ -642,6 +648,8 @@ export async function updateHeader(ctx: Ctx, orderId: string, version: number, p
       set.etaAt = new Date(now().getTime() + patch.etaMinutes * 60000);
       changes.etaAt = set.etaAt;
     }
+    // virou mesa: passa a ter a taxa de serviço; saiu da mesa: sem taxa
+    if (type !== o.type && (type === 'table' || o.type === 'table')) set.serviceBp = type === 'table' ? (await getSettings(tx)).serviceFeeBp : 0;
     await bump(tx, o.id, set);
     await recalc(tx, o.id);
     // mudou entre loja e entrega: pega o número da outra sequência
@@ -653,6 +661,28 @@ export async function updateHeader(ctx: Ctx, orderId: string, version: number, p
     await orderEvent(tx, o.id, 'updated', ctx.actor, changes, authorizedBy);
     emit({ type: 'order.changed', orderId: o.id, number: o.number });
     if (o.courierId) emit({ type: 'delivery.changed', orderId: o.id, courierId: o.courierId });
+    return { id: o.id };
+  });
+}
+
+/**
+ * Taxa de serviço da mesa: o cliente pode recusar (é opcional). Tirar e recolocar ficam no histórico do pedido.
+ */
+export async function setServiceFee(ctx: Ctx, orderId: string, on: boolean) {
+  // quem recebe (caixa, gerente, admin) decide no fechamento; o atendente não mexe na própria taxa
+  requirePerm(ctx.actor, 'payments.create');
+  return inTx(ctx, async (tx, emit) => {
+    const o = await lockOrder(tx, orderId);
+    requireEditable(o);
+    if (o.type !== 'table') throw unprocessable('Taxa de serviço só vale para mesa ou comanda');
+    const st = await getSettings(tx);
+    const bp = on ? st.serviceFeeBp : 0;
+    if (on && !bp) throw unprocessable('A taxa de serviço está desligada em Ajustes');
+    if (bp === o.serviceBp) return { id: o.id };
+    await bump(tx, o.id, { serviceBp: bp });
+    const totals = await recalc(tx, o.id);
+    await orderEvent(tx, o.id, on ? 'service.added' : 'service.removed', ctx.actor, { bp, serviceCents: totals.serviceCents });
+    emit({ type: 'order.changed', orderId: o.id, number: o.number });
     return { id: o.id };
   });
 }
